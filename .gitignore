@@ -1,0 +1,5 @@
+# Plaintext source and passwords must never be committed: this repo is public.
+src/
+secrets/
+node_modules/
+.DS_Store

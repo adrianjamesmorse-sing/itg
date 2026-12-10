@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#170343">
+<title>{{TITLE}}</title>
+<link rel="icon" href="assets/itg-logo.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/poppins-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/poppins-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
+{{PAGE_STYLE}}
+<link rel="stylesheet" href="app.css">
+</head>
+<body class="locked">
+
+<main class="login" id="login">
+  <div class="login-glow" aria-hidden="true"></div>
+  <section class="login-card" aria-labelledby="login-title">
+    <img class="login-logo" src="assets/itg-logo.svg" alt="ITG" width="56" height="56">
+    <p class="login-eyebrow">Inspired Thinking Group</p>
+    <h1 class="login-title" id="login-title">Account maps</h1>
+    <p class="login-lede">Enter the password you were given to open your workflow map.</p>
+
+    <form class="login-form" id="login-form" autocomplete="on" novalidate>
+      <!-- Hidden username keeps password managers happy without asking the user for one. -->
+      <input type="text" name="username" value="itg-account-maps" autocomplete="username" hidden aria-hidden="true" tabindex="-1">
+      <label class="login-label" for="login-pw">Password</label>
+      <div class="login-field">
+        <input id="login-pw" name="password" type="password" autocomplete="current-password" spellcheck="false" autocapitalize="off" required aria-describedby="login-msg">
+        <button type="button" class="login-reveal" id="login-reveal" aria-label="Show password" aria-pressed="false">Show</button>
+      </div>
+      <button type="submit" class="login-btn" id="login-btn">
+        <span class="login-btn-txt">Unlock</span>
+        <span class="login-spin" aria-hidden="true"></span>
+      </button>
+      <p class="login-msg" id="login-msg" role="status" aria-live="polite"></p>
+    </form>
+  </section>
+  <p class="login-foot">Prepared by Singulier for ITG · Confidential</p>
+  <noscript><p class="login-foot">This page needs JavaScript to decrypt its content.</p></noscript>
+</main>
+
+<div class="shell" id="app" hidden>
+{{HEADER}}
+<div class="app-bar">
+  <div class="acct-pick" id="acct-pick" hidden>
+    <label class="acct-pick-lbl" for="acct-select">Account</label>
+    <span class="acct-sel-wrap"><select id="acct-select" class="acct-sel"></select></span>
+  </div>
+  <button type="button" class="signout" id="signout">Sign out</button>
+</div>
+<div id="accounts"></div>
+</div>
+
+<script type="application/json" id="vault">{{VAULT}}</script>
+<script src="app.js"></script>
+</body>
+</html>
