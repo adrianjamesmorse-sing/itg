@@ -69,6 +69,7 @@
         setBusy(false);
         if (r.status === 401) showError('That password didn’t work. Check it and try again.');
         else if (r.status === 429) showError('Too many attempts. Try again in ' + (r.data.minutes || 15) + ' minute' + (r.data.minutes === 1 ? '' : 's') + '.');
+        else if (r.data.error === 'config') showError('Site setup problem: ' + r.data.detail + '.');
         else showError('Something went wrong. Please try again shortly.');
       })
       .catch(function () {

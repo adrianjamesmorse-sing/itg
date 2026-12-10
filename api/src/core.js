@@ -79,22 +79,26 @@ function content() {
 const norm = (s) => String(s || '').normalize('NFC').trim().toUpperCase(); // passwords are not case-sensitive
 
 function users() {
+  const value = process.env.ITG_PASSWORDS;
+  if (!value) throw new ConfigError('ITG_PASSWORDS is not set for this environment');
   let raw;
   try {
-    raw = JSON.parse(process.env.ITG_PASSWORDS || '');
+    raw = JSON.parse(value);
   } catch {
-    throw new Error('ITG_PASSWORDS is missing or not valid JSON');
+    throw new ConfigError('ITG_PASSWORDS is set but is not valid JSON (check for smart quotes or a missing brace)');
   }
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new ConfigError('ITG_PASSWORDS must be a JSON object of users');
   return Object.entries(raw).map(([name, u]) => {
     const pw = norm(u && u.password);
-    if (pw.length < MIN_PASSWORD_LENGTH) throw new Error(`Password for "${name}" is shorter than ${MIN_PASSWORD_LENGTH} characters`);
+    if (pw.length < MIN_PASSWORD_LENGTH) throw new ConfigError(`Password for "${name}" is shorter than ${MIN_PASSWORD_LENGTH} characters`);
     return { name, password: pw, accounts: u.accounts };
   });
 }
 
 function secret() {
   const s = process.env.SESSION_SECRET || '';
-  if (s.length < 32) throw new Error('SESSION_SECRET is missing or shorter than 32 characters');
+  if (!s) throw new ConfigError('SESSION_SECRET is not set for this environment');
+  if (s.length < 32) throw new ConfigError(`SESSION_SECRET is only ${s.length} characters; it needs at least 32`);
   return s;
 }
 
@@ -182,6 +186,13 @@ const clientIp = (h) =>
   String(h['x-forwarded-for'] || h['x-client-ip'] || '').split(',')[0].trim().replace(/:\d+$/, '') || 'unknown';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// Setup problems are reported by name (never with values) so they can be fixed from the browser.
+class ConfigError extends Error {}
+function serverError(e) {
+  console.error(e);
+  return json(500, e instanceof ConfigError ? { error: 'config', detail: e.message } : { error: 'server' });
+}
+
 const json = (status, body, extraHeaders = {}) => ({
   status,
   headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...extraHeaders },
@@ -206,8 +217,7 @@ async function login({ headers, body }) {
     }
     return json(200, payloadFor(user), { 'Set-Cookie': setCookie(makeToken(user)) });
   } catch (e) {
-    console.error(e);
-    return json(500, { error: 'server' });
+    return serverError(e);
   }
 }
 
@@ -217,8 +227,7 @@ async function session({ headers }) {
     if (!user) return json(401, { error: 'signed-out' }, { 'Set-Cookie': clearCookie() });
     return json(200, payloadFor(user));
   } catch (e) {
-    console.error(e);
-    return json(500, { error: 'server' });
+    return serverError(e);
   }
 }
 
