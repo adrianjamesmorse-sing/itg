@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Local preview that behaves like Azure: serves public/ and runs api/ at /api/*.
-//   ITG_PASSWORDS='{"Dev":{"password":"DEV123","accounts":"all"}}' SESSION_SECRET=$(openssl rand -hex 32) node tools/dev-server.mjs
+//   ITG_PASSWORDS='{"<name>":{"password":"<password>","accounts":"all"}}' SESSION_SECRET=$(openssl rand -hex 32) node tools/dev-server.mjs
 // Then open http://localhost:4280
 import http from 'node:http';
 import { readFile } from 'node:fs/promises';

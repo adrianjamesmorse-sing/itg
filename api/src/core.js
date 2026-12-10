@@ -2,8 +2,8 @@
 // Plain Node (no dependencies) so it can be tested and run locally without Azure.
 //
 // Settings (Azure Static Web App → Environment variables):
-//   ITG_PASSWORDS   JSON: {"Singulier":{"password":"AB12CD","accounts":"all"},
-//                          "Costa":{"password":"EF34GH","accounts":["costa"]}, ...}
+//   ITG_PASSWORDS   JSON: {"<name>":{"password":"<password>","accounts":"all"},
+//                          "<name>":{"password":"<password>","accounts":["<account id>"]}, ...}
 //   SESSION_SECRET  any long random string; signs the session cookie
 
 'use strict';
