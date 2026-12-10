@@ -1,85 +1,71 @@
 # ITG account maps
 
-A password-protected static site on Azure Static Web Apps. Each password opens a different set of accounts:
+A password-protected site on Azure Static Web Apps. There is no username. Each password shows different accounts:
 
-| Password  | Sees                                         |
-|-----------|----------------------------------------------|
-| Singulier | Every account, with the account picker       |
-| Costa     | Costa only (no picker)                       |
-| John Lewis| John Lewis only                              |
-| Dunelm    | Dunelm only                                  |
-| Essity    | Essity only                                  |
-
-There is no username. The page is encrypted at build time, so the deployed site contains no readable account content.
+| Password   | Sees                                   |
+|------------|----------------------------------------|
+| Singulier  | Every account, with the account picker |
+| Costa      | Costa only (no picker)                 |
+| John Lewis | John Lewis only                        |
+| Dunelm     | Dunelm only                            |
+| Essity     | Essity only                            |
 
 ![Login screen](docs/login-desktop.png)
 
+## Updating the content (developers)
+
+Replace `content/index.html` with the new page and commit it to `main`. Nothing else. The GitHub Action deploys it in about two minutes. See `content/README.md`.
+
 ## How it works
 
-- `tools/build.mjs` reads the plaintext page from `src/index.html` and the passwords from `secrets/passwords.json`.
-- Each account section is encrypted with its own random AES-256-GCM key.
-- Each password gets a key slot holding only the account keys it may open. The slot is encrypted with a key derived from the password (PBKDF2-SHA256, 600,000 iterations).
-- The browser derives the key from what is typed and tries it against each slot. Only the matching slot opens.
-- Account names, content and which password maps to which account are all inside the ciphertext.
-- After unlocking, the keys are kept in `sessionStorage` for that tab only. **Sign out** or closing the tab clears them.
+- `public/` is the only thing served as files: the ITG login page, styles, fonts and logo. It contains no account content.
+- `api/` is an Azure Function (included free with Static Web Apps). At deploy time the workflow copies `content/index.html` into it, so the page is never a public file.
+- On login the function checks the password and returns only the accounts that password may see. Other accounts never reach the browser.
+- A signed, HttpOnly session cookie keeps people signed in for up to 12 hours or until they close the browser. **Sign out** ends it.
+- Passwords are not case-sensitive.
+- Failed attempts are limited to 5 per 15 minutes per IP address, and 60 per minute overall, with a short delay on each failure. This is what makes 6-character passwords workable.
 
-`src/` and `secrets/` are git-ignored. **Only `dist/` is committed and deployed.**
+## Passwords (one-off setup in Azure)
 
-## Build and deploy
+The passwords live in Azure, not in the repo. Two settings, under **Azure portal → your Static Web App → Settings → Environment variables** (production):
 
-Needs Node 18 or later. No npm install.
-
-1. Put the latest plaintext page at `src/index.html`.
-2. First time only, create passwords. This prints them once:
-
-   ```bash
-   node tools/build.mjs --init
-   ```
-
-3. Build:
-
-   ```bash
-   node tools/build.mjs
-   ```
-
-4. Commit `dist/` and push to `main`. The GitHub Action deploys `dist/` as-is.
-
-Each build re-encrypts everything with new keys, so open sessions are signed out after a deploy.
-
-### Changing passwords or access
-
-Edit `secrets/passwords.json`, rebuild, commit `dist/`. Example:
+| Name             | Value                                                       |
+|------------------|-------------------------------------------------------------|
+| `ITG_PASSWORDS`  | JSON, see below                                             |
+| `SESSION_SECRET` | A long random string (at least 32 characters)               |
 
 ```json
-{
-  "users": [
-    { "name": "Singulier", "password": "xxxxx-xxxxx-xxxxx-xxxxx", "accounts": "all" },
-    { "name": "Costa", "password": "xxxxx-xxxxx-xxxxx-xxxxx", "accounts": ["costa"] }
-  ]
-}
+{"Singulier":{"password":"AB12CD","accounts":"all"},"Costa":{"password":"EF34GH","accounts":["costa"]},"John Lewis":{"password":"JK56LM","accounts":["jl"]},"Dunelm":{"password":"NP78QR","accounts":["dunelm"]},"Essity":{"password":"ST92UV","accounts":["essity"]}}
 ```
 
-`name` is a local label only and is never published. Account ids are the section ids without `acct-` (`costa`, `jl`, `dunelm`, `essity`). A new account section in `src/index.html` is picked up automatically. Add it to the right users.
+Account ids are the section ids in the page without `acct-`: `costa`, `jl`, `dunelm`, `essity`. A user can have several, for example `["costa","jl"]`.
 
-To revoke a password, remove it and rebuild. Anyone who saved the old encrypted page can still open it with the old password, so treat revocation as "no access to future versions".
+To generate a full set of random 6-character passwords and a secret, run this once and paste the output into Azure:
 
-## Security limits
+```bash
+node tools/new-passwords.mjs
+```
 
-- **Password strength is the only defence.** The encrypted page is public, so anyone can try guesses offline with no rate limit. The build refuses passwords under 14 characters. Use the generated ones (about 99 bits).
-- One site-wide salt is used so login runs the key derivation once. That lets an attacker test a guess against all slots at once. With strong passwords this does not matter.
-- Send passwords over a different channel from the link (for example the link by email, the password by phone or Teams).
-- `dist/staticwebapp.config.json` sets a strict Content Security Policy, `noindex` and no-referrer headers.
+Changing a password in Azure signs that user out straight away. Changing `SESSION_SECRET` signs everyone out.
+
+## Local preview (optional)
+
+```bash
+ITG_PASSWORDS='{"Dev":{"password":"DEV123","accounts":"all"}}' SESSION_SECRET=local-preview-secret-at-least-32-chars node tools/dev-server.mjs
+```
+
+Then open http://localhost:4280 and use `DEV123`.
 
 ## Brand
 
-Taken from inspiredthinking.group (December 2026): Poppins, pink `#db1c97` (hover `#ff0099`), indigo `#180044` / `#170343`, purple `#7f30cc` / `#a850f4`, and the ITG logo. Poppins is self-hosted under the SIL Open Font License (`web/fonts/OFL.txt`).
+From inspiredthinking.group (December 2026): Poppins, pink `#db1c97` (hover `#ff0099`), indigo `#180044` / `#170343`, purple `#7f30cc` / `#a850f4`, and the ITG logo. Poppins is self-hosted under the SIL Open Font License (`public/fonts/OFL.txt`).
 
 ## Layout
 
 ```
-src/index.html            plaintext page (git-ignored)
-secrets/passwords.json    passwords (git-ignored)
-tools/build.mjs           encrypt + build
-web/                      login template, app.js, app.css, fonts, logo, SWA config
-dist/                     encrypted output (committed, deployed)
+content/index.html        the page developers upload
+public/                   login page, app.js, app.css, fonts, logo, SWA config
+api/                      Azure Function: login, session, logout
+tools/new-passwords.mjs   generate passwords for Azure
+tools/dev-server.mjs      local preview
 ```

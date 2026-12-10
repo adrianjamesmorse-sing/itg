@@ -1,11 +1,7 @@
-// Client-side unlock for the ITG account maps.
-// See tools/build.mjs for how the vault is produced.
+// Login screen and account maps. The server (api/) checks the password and
+// returns only the accounts that password may see.
 (function () {
   'use strict';
-
-  var SESSION_KEY = 'itg-maps-session';
-  var vault = JSON.parse(document.getElementById('vault').textContent);
-  var subtle = window.crypto && window.crypto.subtle;
 
   var el = {
     login: document.getElementById('login'),
@@ -16,78 +12,28 @@
     btn: document.getElementById('login-btn'),
     msg: document.getElementById('login-msg'),
     app: document.getElementById('app'),
+    header: document.getElementById('page-header'),
     pick: document.getElementById('acct-pick'),
     select: document.getElementById('acct-select'),
     accounts: document.getElementById('accounts'),
     signout: document.getElementById('signout'),
   };
 
-  // ---------- crypto helpers ----------
-  function fromB64(s) {
-    var bin = atob(s), out = new Uint8Array(bin.length);
-    for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-    return out;
-  }
-  function decrypt(key, box) {
-    return subtle
-      .decrypt({ name: 'AES-GCM', iv: fromB64(box.iv) }, key, fromB64(box.ct))
-      .then(function (buf) { return new TextDecoder().decode(buf); });
-  }
-  function deriveKey(password) {
-    var k = vault.kdf;
-    return subtle
-      .importKey('raw', new TextEncoder().encode(password.normalize('NFC')), 'PBKDF2', false, ['deriveKey'])
-      .then(function (base) {
-        return subtle.deriveKey(
-          { name: 'PBKDF2', hash: k.hash, salt: fromB64(k.salt), iterations: k.iterations },
-          base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
-      });
-  }
-  // Try each slot in turn; AES-GCM rejects any slot not made for this password.
-  function openSlot(key) {
-    var i = 0;
-    function next() {
-      if (i >= vault.slots.length) return Promise.reject(new Error('bad-password'));
-      return decrypt(key, vault.slots[i++]).then(JSON.parse, next);
-    }
-    return next();
-  }
-  function importAccountKey(b64) {
-    return subtle.importKey('raw', fromB64(b64), 'AES-GCM', false, ['decrypt']);
-  }
-  // Account blobs carry no ids in clear: find each one by trying the key.
-  function openAccount(grant) {
-    return importAccountKey(grant.key).then(function (key) {
-      var i = 0;
-      function next() {
-        if (i >= vault.accounts.length) return Promise.reject(new Error('missing-account'));
-        return decrypt(key, vault.accounts[i++]).then(JSON.parse, next);
-      }
-      return next();
+  function api(path, body) {
+    return fetch('/api/' + path, {
+      method: body ? 'POST' : 'GET',
+      credentials: 'same-origin',
+      headers: body ? { 'Content-Type': 'application/json' } : {},
+      body: body ? JSON.stringify(body) : undefined,
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (data) { return { status: r.status, data: data }; });
     });
-  }
-  function unlock(grants) {
-    return Promise.all(grants.map(openAccount));
-  }
-
-  // ---------- session (this tab only; cleared on sign out or tab close) ----------
-  function saveSession(grants) {
-    try { sessionStorage.setItem(SESSION_KEY, JSON.stringify({ build: vault.build, accounts: grants })); } catch (e) {}
-  }
-  function loadSession() {
-    try {
-      var s = JSON.parse(sessionStorage.getItem(SESSION_KEY) || 'null');
-      return s && s.build === vault.build ? s.accounts : null;
-    } catch (e) { return null; }
-  }
-  function clearSession() {
-    try { sessionStorage.removeItem(SESSION_KEY); } catch (e) {}
   }
 
   // ---------- login UI ----------
   function setBusy(on) {
     el.btn.disabled = on;
-    el.btn.querySelector('.login-btn-txt').textContent = on ? 'Unlocking…' : 'Unlock';
+    el.btn.querySelector('.login-btn-txt').textContent = on ? 'Checking…' : 'Unlock';
   }
   function showError(text) {
     el.msg.textContent = text;
@@ -113,46 +59,45 @@
 
   el.form.addEventListener('submit', function (e) {
     e.preventDefault();
-    var pw = el.pw.value;
+    var pw = el.pw.value.trim();
     if (!pw) { showError('Enter your password.'); return; }
-    if (!subtle) { showError('This browser cannot decrypt the page. Try an up-to-date Chrome, Edge, Safari or Firefox.'); return; }
     setBusy(true);
     el.msg.textContent = '';
-    deriveKey(pw)
-      .then(openSlot)
-      .then(function (slot) {
-        return unlock(slot.accounts).then(function (accts) {
-          saveSession(slot.accounts);
-          el.pw.value = '';
-          enter(accts);
-        });
-      })
-      .catch(function (err) {
+    api('login', { password: pw })
+      .then(function (r) {
+        if (r.status === 200) { el.pw.value = ''; enter(r.data); return; }
         setBusy(false);
-        showError(err && err.message === 'bad-password'
-          ? 'That password didn’t work. Check it and try again.'
-          : 'Something went wrong while unlocking. Please refresh and try again.');
+        if (r.status === 401) showError('That password didn’t work. Check it and try again.');
+        else if (r.status === 429) showError('Too many attempts. Try again in ' + (r.data.minutes || 15) + ' minute' + (r.data.minutes === 1 ? '' : 's') + '.');
+        else showError('Something went wrong. Please try again shortly.');
+      })
+      .catch(function () {
+        setBusy(false);
+        showError('Can’t reach the server. Check your connection and try again.');
       });
   });
 
   el.signout.addEventListener('click', function () {
-    clearSession();
-    // Reload so no decrypted content stays in memory or the DOM.
-    location.replace(location.pathname);
+    api('logout', {}).then(go, go);
+    function go() { location.replace(location.pathname); }
   });
 
   // ---------- unlocked app ----------
-  function enter(accts) {
-    el.accounts.innerHTML = accts.map(function (a) { return a.html; }).join('');
+  function enter(data) {
+    var style = document.createElement('style');
+    style.textContent = data.style;
+    document.head.insertBefore(style, document.head.querySelector('link[href="app.css"]'));
+    el.header.outerHTML = data.header;
+    el.accounts.innerHTML = data.accounts.map(function (a) { return a.html; }).join('');
     el.select.innerHTML = '';
-    accts.forEach(function (a) {
+    data.accounts.forEach(function (a) {
       var o = document.createElement('option');
       o.value = a.domId;
       o.textContent = a.label;
       el.select.appendChild(o);
     });
-    el.pick.hidden = accts.length < 2;
-    document.body.classList.remove('locked');
+    el.pick.hidden = data.accounts.length < 2;
+    document.body.classList.remove('locked', 'checking');
     el.login.hidden = true;
     el.app.hidden = false;
     initMaps();
@@ -217,11 +162,12 @@
     });
   }
 
-  // ---------- start ----------
-  var saved = loadSession();
-  if (saved && subtle) {
-    unlock(saved).then(enter, function () { clearSession(); el.pw.focus(); });
-  } else {
+  // ---------- start: reuse an existing session if there is one ----------
+  function showLogin() {
+    document.body.classList.remove('checking');
     el.pw.focus();
   }
+  api('session').then(function (r) {
+    if (r.status === 200) enter(r.data); else showLogin();
+  }, showLogin);
 })();

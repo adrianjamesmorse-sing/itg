@@ -6,14 +6,13 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#170343">
-<title>{{TITLE}}</title>
+<title>ITG Account Maps</title>
 <link rel="icon" href="assets/itg-logo.svg" type="image/svg+xml">
 <link rel="preload" href="fonts/poppins-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/poppins-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
-{{PAGE_STYLE}}
 <link rel="stylesheet" href="app.css">
 </head>
-<body class="locked">
+<body class="locked checking">
 
 <main class="login" id="login">
   <div class="login-glow" aria-hidden="true"></div>
@@ -39,11 +38,11 @@
     </form>
   </section>
   <p class="login-foot">Prepared by Singulier for ITG · Confidential</p>
-  <noscript><p class="login-foot">This page needs JavaScript to decrypt its content.</p></noscript>
+  <noscript><p class="login-foot">This page needs JavaScript.</p></noscript>
 </main>
 
 <div class="shell" id="app" hidden>
-{{HEADER}}
+<div id="page-header"></div>
 <div class="app-bar">
   <div class="acct-pick" id="acct-pick" hidden>
     <label class="acct-pick-lbl" for="acct-select">Account</label>
@@ -54,7 +53,6 @@
 <div id="accounts"></div>
 </div>
 
-<script type="application/json" id="vault">{{VAULT}}</script>
 <script src="app.js"></script>
 </body>
 </html>
