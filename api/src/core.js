@@ -9,7 +9,7 @@
 //
 // Content (content/ in the repo, copied into api/content/ at deploy time):
 //   process-maps/index.html   account maps, split per account (required)
-//   exec-summary/index.html, status-update/index.html, opportunities/index.html
+//   exec-summary/, status-update/, customer-archetypes/, opportunities/ (each index.html)
 //                             exec pages, shown whole to exec users (optional)
 
 'use strict';
@@ -25,6 +25,7 @@ const MAPS_FILE = path.join(CONTENT_DIR, 'process-maps', 'index.html');
 const PAGES = [
   { id: 'exec-summary', title: 'Exec summary' },
   { id: 'status-update', title: 'Status update' },
+  { id: 'customer-archetypes', title: 'Customer archetypes' },
   { id: 'process-maps', title: 'Process maps', maps: true },
   { id: 'opportunities', title: 'Opportunities identified' },
 ];

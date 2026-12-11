@@ -6,6 +6,7 @@ Each page is one HTML file in its own folder. To update a page, replace its `ind
 |-----------------------------------|-------------------------------------|
 | `exec-summary/index.html`         | Exec team and Singulier             |
 | `status-update/index.html`        | Exec team and Singulier             |
+| `customer-archetypes/index.html`  | Exec team and Singulier             |
 | `process-maps/index.html`         | Everyone, split by account          |
 | `opportunities/index.html`        | Exec team and Singulier             |
 

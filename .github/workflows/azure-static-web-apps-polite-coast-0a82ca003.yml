@@ -25,7 +25,7 @@ jobs:
           test -f content/process-maps/index.html || { echo "content/process-maps/index.html is missing"; exit 1; }
           rm -rf api/content
           mkdir -p api/content
-          for page in process-maps exec-summary status-update opportunities; do
+          for page in process-maps exec-summary status-update customer-archetypes opportunities; do
             if [ -f "content/$page/index.html" ]; then
               mkdir -p "api/content/$page"
               cp "content/$page/index.html" "api/content/$page/index.html"

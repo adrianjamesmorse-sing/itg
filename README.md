@@ -13,7 +13,7 @@ A password-protected site on Azure Static Web Apps. There is no username. Each p
 
 ![Login screen](docs/login-desktop.png)
 
-Exec users get a fixed bar at the top with four pages: **Exec summary**, **Status update**, **Process maps** (the account maps with the full account picker) and **Opportunities identified**.
+Exec users get a fixed bar at the top with five pages: **Exec summary**, **Status update**, **Customer archetypes**, **Process maps** (the account maps with the full account picker) and **Opportunities identified**.
 
 ## Updating the content (developers)
 
@@ -22,6 +22,7 @@ Each page is one HTML file in its own folder under `content/`. Replace the file 
 ```
 content/exec-summary/index.html
 content/status-update/index.html
+content/customer-archetypes/index.html
 content/process-maps/index.html     account maps (required)
 content/opportunities/index.html
 ```
