@@ -47,7 +47,7 @@ The Singulier entry needs `"exec":true` added too, or Singulier will keep seeing
 - `public/` is the only thing served as files: the ITG login page, styles, fonts and logo. It contains no account content.
 - `api/` is an Azure Function (included free with Static Web Apps). At deploy time the workflow copies the `content/` pages into it, so they are never public files.
 - On login the function checks the password and returns only the accounts (and, for exec users, the exec pages) that password may see. Nothing else reaches the browser.
-- Exec pages are shown in a sandboxed frame: their own styles apply, but their scripts do not run.
+- Exec pages are served whole from `/api/page/<page>` to signed-in exec users only, and shown in a frame. Their own scripts run, but sandboxed: the browser gives each page a throwaway origin, so it cannot read the session, call the API or reach the site around it. The function adds a small script that reports the page's height so the frame fits.
 - A signed, HttpOnly session cookie keeps people signed in for up to 12 hours or until they close the browser. **Sign out** ends it.
 - Passwords are not case-sensitive.
 - Failed attempts are limited to 5 per 15 minutes per IP address, and 60 per minute overall, with a short delay on each failure. This is what makes 6-character passwords workable.

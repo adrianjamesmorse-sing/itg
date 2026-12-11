@@ -19,12 +19,13 @@ const GLOBAL_HEADERS = JSON.parse(await readFile(path.join(ROOT, 'public', 'stat
 
 http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
-  const handler = routes[`${req.method} ${url.pathname}`];
+  const pageMatch = req.method === 'GET' && url.pathname.match(/^\/api\/page\/([a-z0-9-]+)$/);
+  const handler = pageMatch ? core.pageView : routes[`${req.method} ${url.pathname}`];
   if (handler) {
     let body = '';
     for await (const chunk of req) body += chunk;
     const headers = { ...req.headers, 'x-forwarded-for': req.socket.remoteAddress };
-    const r = await handler({ headers, body });
+    const r = await handler({ headers, body, params: pageMatch ? { id: pageMatch[1] } : {} });
     res.writeHead(r.status, r.headers).end(r.body);
     return;
   }

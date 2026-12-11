@@ -18,8 +18,11 @@ Keep one `<section class="acct" id="acct-…" aria-label="…">` per account, as
 
 ## Exec pages
 
-Any self-contained HTML page works. Its styles are kept as they are. Some limits apply, for security:
+Any HTML page works as it is, scripts included: tabs, sorting, filters and charts all run. Each page runs in its own sealed frame, so it cannot break the site or other pages, and the site never needs changing when a page changes.
 
-- **Scripts do not run.** Tabs, charts or filters that need JavaScript will not work. Use plain HTML and CSS; `<details>` expand/collapse works. Draw charts as inline SVG or embed them as images.
-- **Images and fonts must be inside the file** (inline SVG or `data:` images). Links to images or fonts on other sites will not load.
-- Links to other sites open in a new tab. Links to `#headings` on the same page work.
+A few limits, for security:
+
+- **The page cannot load data from elsewhere** (`fetch` or similar is blocked). Put the data inside the file.
+- **Scripts, styles, images and fonts** can be inside the file or come from `https://` links (for example a chart library from a CDN). Inside the file is safer and always loads.
+- **The page cannot store anything** between visits (no `localStorage` or cookies).
+- Links to other sites open in a new tab. Links to `#headings` on the same page work. If the page scrolls itself to the top (for example when switching tabs), the site scrolls with it.

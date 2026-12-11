@@ -89,8 +89,8 @@ function content() {
   return cache;
 }
 
-// Exec pages are sent whole; the browser shows each in its own sandboxed frame.
-// A missing file is not an error: the page shows as "not published yet".
+// Exec pages are served whole from /api/page/<id> to signed-in exec users and shown
+// in a frame. A missing file is not an error: the page shows as "not published yet".
 const pageCache = new Map();
 function page(id) {
   const file = path.join(CONTENT_DIR, id, 'index.html');
@@ -188,7 +188,7 @@ function payloadFor(user) {
     accounts: allowed.map(({ id, domId, label, html }) => ({ id, domId, label, html })),
   };
   if (user.exec) {
-    out.pages = PAGES.map((p) => (p.maps ? { id: p.id, title: p.title, maps: true } : { id: p.id, title: p.title, html: page(p.id) }));
+    out.pages = PAGES.map((p) => (p.maps ? { id: p.id, title: p.title, maps: true } : { id: p.id, title: p.title, ready: page(p.id) != null }));
   }
   return out;
 }
@@ -265,8 +265,85 @@ async function session({ headers }) {
   }
 }
 
+// ---------------------------------------------------------------------------
+// Exec pages. Each runs with its own scripts, in a sandbox: the browser gives it a
+// throwaway origin, so it cannot read the session cookie, call the API or touch the
+// site around it. It can only send the frame helper's messages (height, scroll).
+
+const PAGE_CSP = [
+  'sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads',
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline' https:",
+  "style-src 'self' 'unsafe-inline' https:",
+  "img-src 'self' data: blob: https:",
+  "font-src 'self' data: https:",
+  "connect-src 'none'",
+  "object-src 'none'",
+  "base-uri 'none'",
+  "form-action 'none'",
+  "frame-ancestors 'self'",
+].join('; ');
+
+// Added to every exec page: tells the site the page's height (so the frame fits and
+// the window scrolls), scrolls the window for in-page links and scrollTo(), and opens
+// other links in a new tab.
+const FRAME_HELPER = `<script>/* added by the ITG site */(function(){
+if(window.parent===window)return;
+var P=window.parent,last=0;
+function send(t,v){P.postMessage({itgPage:t,value:v},'*');}
+function fit(){var d=document.documentElement,b=document.body,h=Math.ceil(Math.max(d.getBoundingClientRect().height,b?b.scrollHeight:0));if(h!==last){last=h;send('height',h);}}
+if(window.ResizeObserver)new ResizeObserver(fit).observe(document.documentElement);else setInterval(fit,500);
+window.addEventListener('load',fit);fit();
+window.scrollTo=window.scroll=function(x,y){if(x&&typeof x==='object')y=x.top;send('scroll',Number(y)||0);};
+window.addEventListener('click',function(e){
+if(e.defaultPrevented)return;
+var a=e.target&&e.target.closest?e.target.closest('a[href]'):null;if(!a)return;
+var h=a.getAttribute('href')||'';
+if(h.charAt(0)==='#'){var t=h.length>1&&document.getElementById(decodeURIComponent(h.slice(1)));if(t){e.preventDefault();send('scroll',t.getBoundingClientRect().top+window.pageYOffset);}return;}
+if(!a.target){a.target='_blank';a.rel='noopener';}
+});
+})();</script>`;
+
+function withHelper(html) {
+  const i = html.toLowerCase().lastIndexOf('</body>');
+  return i < 0 ? html + FRAME_HELPER : html.slice(0, i) + FRAME_HELPER + html.slice(i);
+}
+
+async function pageView({ headers, params }) {
+  try {
+    const user = readToken(cookieValue(headers.cookie));
+    const def = PAGES.find((p) => !p.maps && p.id === (params && params.id));
+    if (!user || !user.exec) return text(401, 'Signed out. Reload the site and sign in.');
+    if (!def) return text(404, 'No such page.');
+    const html = page(def.id);
+    if (html == null) return text(404, 'Not published yet.');
+    return {
+      status: 200,
+      headers: {
+        'Content-Type': 'text/html; charset=utf-8',
+        'Cache-Control': 'no-store',
+        'Content-Security-Policy': PAGE_CSP,
+        'X-Frame-Options': 'SAMEORIGIN',
+        'X-Content-Type-Options': 'nosniff',
+        'Referrer-Policy': 'no-referrer',
+        'X-Robots-Tag': 'noindex, nofollow',
+      },
+      body: withHelper(html),
+    };
+  } catch (e) {
+    console.error(e);
+    return text(500, 'Something went wrong.');
+  }
+}
+
+const text = (status, body) => ({
+  status,
+  headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' },
+  body,
+});
+
 async function logout() {
   return json(200, { ok: true }, { 'Set-Cookie': clearCookie() });
 }
 
-module.exports = { login, session, logout, parseContent, _test: { ipFails, reset: () => { ipFails.clear(); globalFails = []; } } };
+module.exports = { login, session, logout, pageView, parseContent, _test: { ipFails, reset: () => { ipFails.clear(); globalFails = []; } } };

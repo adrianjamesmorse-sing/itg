@@ -77,7 +77,8 @@
         else if (r.data.error === 'config') showError('Site setup problem: ' + r.data.detail + '.');
         else showError('Something went wrong. Please try again shortly.');
       })
-      .catch(function () {
+      .catch(function (err) {
+        if (window.console) console.error(err);
         setBusy(false);
         showError('Can’t reach the server. Check your connection and try again.');
       });
@@ -133,7 +134,7 @@
       v.id = 'view-' + p.id;
       v.setAttribute('aria-label', p.title);
       v.hidden = true;
-      if (p.html == null) {
+      if (!p.ready) {
         var box = document.createElement('div');
         box.className = 'doc-empty';
         var h = document.createElement('h1');
@@ -158,7 +159,7 @@
       });
       var cur = views[id];
       // Load a page's frame the first time it is shown, so it is measured at its real width.
-      if (cur.page.html != null && !cur.frame) cur.frame = mountFrame(cur.el, cur.page);
+      if (cur.page.ready && !cur.frame) cur.frame = mountFrame(cur.el, cur.page);
       document.title = cur.page.title + ' · ITG';
       cur.link.scrollIntoView({ block: 'nearest', inline: 'nearest' });
       window.scrollTo(0, 0);
@@ -167,48 +168,36 @@
     show();
   }
 
-  // Each exec page is shown whole in a sandboxed frame: its styles cannot clash with
-  // the site's, and its scripts do not run. The frame grows to fit, so the window scrolls.
+  // Each exec page loads from /api/page/<id> into a sandboxed frame. Its own scripts run
+  // there, but on a throwaway origin: it cannot reach the session, the API or this page.
+  // A small helper the server adds to the page reports its height (the frame grows to
+  // fit, so the window scrolls) and asks the window to scroll for in-page links.
+  var frames = [];
   function mountFrame(view, page) {
     var f = document.createElement('iframe');
     f.className = 'doc-frame';
     f.title = page.title;
-    f.setAttribute('sandbox', 'allow-same-origin');
+    f.setAttribute('sandbox', 'allow-scripts allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads');
     f.setAttribute('referrerpolicy', 'no-referrer');
-    f.addEventListener('load', function () { wireFrame(f); });
-    f.srcdoc = page.html;
+    f.src = '/api/page/' + encodeURIComponent(page.id);
     view.appendChild(f);
+    frames.push(f);
     return f;
   }
 
-  function wireFrame(f) {
-    var doc = f.contentDocument;
-    if (!doc || !doc.documentElement) return;
-    function fit() {
-      var h = Math.max(doc.documentElement.getBoundingClientRect().height, doc.body ? doc.body.scrollHeight : 0);
-      f.style.height = Math.ceil(h) + 'px';
+  window.addEventListener('message', function (e) {
+    var d = e.data;
+    if (!d || typeof d.itgPage !== 'string' || typeof d.value !== 'number' || !isFinite(d.value)) return;
+    var f = null;
+    for (var i = 0; i < frames.length; i++) if (frames[i].contentWindow === e.source) f = frames[i];
+    if (!f) return;
+    if (d.itgPage === 'height') {
+      f.style.height = Math.min(Math.max(Math.ceil(d.value), 100), 200000) + 'px';
+    } else if (d.itgPage === 'scroll') {
+      var top = f.getBoundingClientRect().top + window.pageYOffset + d.value - el.topnav.offsetHeight;
+      window.scrollTo(0, Math.max(0, top - (d.value > 0 ? 12 : 0)));
     }
-    fit();
-    if (window.ResizeObserver) new ResizeObserver(fit).observe(doc.documentElement);
-    else window.addEventListener('resize', fit);
-
-    // Links: in-page anchors scroll the window; anything else opens in a new tab.
-    doc.addEventListener('click', function (e) {
-      var a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
-      if (!a) return;
-      var href = a.getAttribute('href') || '';
-      e.preventDefault();
-      if (href.charAt(0) === '#') {
-        var target = href.length > 1 ? doc.getElementById(decodeURIComponent(href.slice(1))) : null;
-        if (target) {
-          var top = f.getBoundingClientRect().top + target.getBoundingClientRect().top + window.pageYOffset;
-          window.scrollTo(0, Math.max(0, top - el.topnav.offsetHeight - 12));
-        }
-        return;
-      }
-      if (/^(https?:|mailto:)/i.test(a.href)) window.open(a.href, '_blank', 'noopener');
-    });
-  }
+  });
 
   // Ported from the original page script: account picker, service-line tabs, expand/collapse.
   function initMaps() {
