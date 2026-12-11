@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Local preview that behaves like Azure: serves public/ and runs api/ at /api/*.
-//   ITG_PASSWORDS='{"<name>":{"password":"<password>","accounts":"all"}}' SESSION_SECRET=$(openssl rand -hex 32) node tools/dev-server.mjs
+//   ITG_PASSWORDS='{"<name>":{"password":"<password>","accounts":"all","exec":true}}' SESSION_SECRET=$(openssl rand -hex 32) node tools/dev-server.mjs
 // Then open http://localhost:4280
 import http from 'node:http';
 import { readFile } from 'node:fs/promises';
@@ -9,11 +9,13 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-process.env.ITG_CONTENT_FILE ||= path.join(ROOT, 'content', 'index.html');
+process.env.ITG_CONTENT_DIR ||= path.join(ROOT, 'content');
 const core = createRequire(import.meta.url)('../api/src/core.js');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.json': 'application/json' };
 const routes = { 'POST /api/login': core.login, 'GET /api/session': core.session, 'POST /api/logout': core.logout };
 const PORT = Number(process.env.PORT || 4280);
+// Same security headers as Azure, so the preview behaves the same (exec pages inherit the CSP).
+const GLOBAL_HEADERS = JSON.parse(await readFile(path.join(ROOT, 'public', 'staticwebapp.config.json'), 'utf8')).globalHeaders || {};
 
 http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
@@ -30,7 +32,7 @@ http.createServer(async (req, res) => {
   if (!file.startsWith(path.join(ROOT, 'public'))) return res.writeHead(403).end();
   try {
     const data = await readFile(file);
-    res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream' }).end(data);
+    res.writeHead(200, { ...GLOBAL_HEADERS, 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream' }).end(data);
   } catch {
     res.writeHead(404).end('Not found');
   }

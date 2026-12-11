@@ -2,9 +2,15 @@
 // Plain Node (no dependencies) so it can be tested and run locally without Azure.
 //
 // Settings (Azure Static Web App → Environment variables):
-//   ITG_PASSWORDS   JSON: {"<name>":{"password":"<password>","accounts":"all"},
+//   ITG_PASSWORDS   JSON: {"<name>":{"password":"<password>","accounts":"all","exec":true},
 //                          "<name>":{"password":"<password>","accounts":["<account id>"]}, ...}
+//                   "exec":true adds the exec pages and the top navigation bar.
 //   SESSION_SECRET  any long random string; signs the session cookie
+//
+// Content (content/ in the repo, copied into api/content/ at deploy time):
+//   process-maps/index.html   account maps, split per account (required)
+//   exec-summary/index.html, status-update/index.html, opportunities/index.html
+//                             exec pages, shown whole to exec users (optional)
 
 'use strict';
 
@@ -12,7 +18,16 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const CONTENT_FILE = process.env.ITG_CONTENT_FILE || path.join(__dirname, '..', 'content', 'index.html');
+const CONTENT_DIR = process.env.ITG_CONTENT_DIR || path.join(__dirname, '..', 'content');
+const MAPS_FILE = path.join(CONTENT_DIR, 'process-maps', 'index.html');
+
+// Navigation for exec users, in display order. `maps` marks the account maps view.
+const PAGES = [
+  { id: 'exec-summary', title: 'Exec summary' },
+  { id: 'status-update', title: 'Status update' },
+  { id: 'process-maps', title: 'Process maps', maps: true },
+  { id: 'opportunities', title: 'Opportunities identified' },
+];
 const COOKIE = 'itg_session';
 const SESSION_HOURS = 12;
 const MIN_PASSWORD_LENGTH = 6;
@@ -60,17 +75,31 @@ function parseContent(html) {
     .replace(/\/\*[\s\S]*?\*\//g, '');
   const header = (html.match(/<header class="top"[\s\S]*?<\/header>/) || [''])[0];
   const accounts = extractAccounts(html);
-  if (!accounts.length) throw new Error('No <section class="acct"> blocks found in content/index.html');
+  if (!accounts.length) throw new Error('No <section class="acct"> blocks found in content/process-maps/index.html');
   return { style, header, accounts };
 }
 
 let cache = null;
 function content() {
-  const stat = fs.statSync(CONTENT_FILE);
+  const stat = fs.statSync(MAPS_FILE);
   if (!cache || cache.mtime !== stat.mtimeMs) {
-    cache = { mtime: stat.mtimeMs, ...parseContent(fs.readFileSync(CONTENT_FILE, 'utf8')) };
+    cache = { mtime: stat.mtimeMs, ...parseContent(fs.readFileSync(MAPS_FILE, 'utf8')) };
   }
   return cache;
+}
+
+// Exec pages are sent whole; the browser shows each in its own sandboxed frame.
+// A missing file is not an error: the page shows as "not published yet".
+const pageCache = new Map();
+function page(id) {
+  const file = path.join(CONTENT_DIR, id, 'index.html');
+  let stat;
+  try { stat = fs.statSync(file); } catch { pageCache.delete(id); return null; }
+  const hit = pageCache.get(id);
+  if (hit && hit.mtime === stat.mtimeMs) return hit.html;
+  const html = fs.readFileSync(file, 'utf8');
+  pageCache.set(id, { mtime: stat.mtimeMs, html });
+  return html;
 }
 
 // ---------------------------------------------------------------------------
@@ -91,7 +120,7 @@ function users() {
   return Object.entries(raw).map(([name, u]) => {
     const pw = norm(u && u.password);
     if (pw.length < MIN_PASSWORD_LENGTH) throw new ConfigError(`Password for "${name}" is shorter than ${MIN_PASSWORD_LENGTH} characters`);
-    return { name, password: pw, accounts: u.accounts };
+    return { name, password: pw, accounts: u.accounts, exec: u.exec === true };
   });
 }
 
@@ -152,11 +181,15 @@ function findUser(password) {
 function payloadFor(user) {
   const c = content();
   const allowed = user.accounts === 'all' ? c.accounts : c.accounts.filter((a) => (user.accounts || []).includes(a.id));
-  return {
+  const out = {
     style: c.style,
     header: c.header,
     accounts: allowed.map(({ id, domId, label, html }) => ({ id, domId, label, html })),
   };
+  if (user.exec) {
+    out.pages = PAGES.map((p) => (p.maps ? { id: p.id, title: p.title, maps: true } : { id: p.id, title: p.title, html: page(p.id) }));
+  }
+  return out;
 }
 
 // ---------------------------------------------------------------------------

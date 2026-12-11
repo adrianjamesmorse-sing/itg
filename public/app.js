@@ -1,5 +1,5 @@
-// Login screen and account maps. The server (api/) checks the password and
-// returns only the accounts that password may see.
+// Login screen, account maps and (for exec users) the exec pages with a top nav.
+// The server (api/) checks the password and returns only what that password may see.
 (function () {
   'use strict';
 
@@ -17,6 +17,11 @@
     select: document.getElementById('acct-select'),
     accounts: document.getElementById('accounts'),
     signout: document.getElementById('signout'),
+    topnav: document.getElementById('topnav'),
+    links: document.getElementById('topnav-links'),
+    topSignout: document.getElementById('topnav-signout'),
+    mapsView: document.getElementById('view-process-maps'),
+    docViews: document.getElementById('doc-views'),
   };
 
   function api(path, body) {
@@ -78,10 +83,12 @@
       });
   });
 
-  el.signout.addEventListener('click', function () {
+  function signOut() {
     api('logout', {}).then(go, go);
     function go() { location.replace(location.pathname); }
-  });
+  }
+  el.signout.addEventListener('click', signOut);
+  el.topSignout.addEventListener('click', signOut);
 
   // ---------- unlocked app ----------
   function enter(data) {
@@ -102,7 +109,105 @@
     el.login.hidden = true;
     el.app.hidden = false;
     initMaps();
+    if (data.pages && data.pages.length) initNav(data.pages);
     window.scrollTo(0, 0);
+  }
+
+  // ---------- exec users: top nav and one view per page ----------
+  function initNav(pages) {
+    document.body.classList.add('has-nav');
+    el.topnav.hidden = false;
+    el.signout.hidden = true; // the nav bar has its own
+    var views = {};
+
+    pages.forEach(function (p) {
+      var a = document.createElement('a');
+      a.className = 'topnav-link';
+      a.href = '#' + p.id;
+      a.textContent = p.title;
+      el.links.appendChild(a);
+      if (p.maps) { views[p.id] = { page: p, link: a, el: el.mapsView }; return; }
+
+      var v = document.createElement('section');
+      v.className = 'doc-view';
+      v.id = 'view-' + p.id;
+      v.setAttribute('aria-label', p.title);
+      v.hidden = true;
+      if (p.html == null) {
+        var box = document.createElement('div');
+        box.className = 'doc-empty';
+        var h = document.createElement('h1');
+        h.textContent = p.title;
+        var t = document.createElement('p');
+        t.textContent = 'Not published yet.';
+        box.appendChild(h);
+        box.appendChild(t);
+        v.appendChild(box);
+      }
+      el.docViews.appendChild(v);
+      views[p.id] = { page: p, link: a, el: v };
+    });
+
+    function show() {
+      var id = location.hash.slice(1);
+      if (!views[id]) id = pages[0].id;
+      Object.keys(views).forEach(function (k) {
+        var on = k === id;
+        views[k].el.hidden = !on;
+        if (on) views[k].link.setAttribute('aria-current', 'page'); else views[k].link.removeAttribute('aria-current');
+      });
+      var cur = views[id];
+      // Load a page's frame the first time it is shown, so it is measured at its real width.
+      if (cur.page.html != null && !cur.frame) cur.frame = mountFrame(cur.el, cur.page);
+      document.title = cur.page.title + ' · ITG';
+      cur.link.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      window.scrollTo(0, 0);
+    }
+    window.addEventListener('hashchange', show);
+    show();
+  }
+
+  // Each exec page is shown whole in a sandboxed frame: its styles cannot clash with
+  // the site's, and its scripts do not run. The frame grows to fit, so the window scrolls.
+  function mountFrame(view, page) {
+    var f = document.createElement('iframe');
+    f.className = 'doc-frame';
+    f.title = page.title;
+    f.setAttribute('sandbox', 'allow-same-origin');
+    f.setAttribute('referrerpolicy', 'no-referrer');
+    f.addEventListener('load', function () { wireFrame(f); });
+    f.srcdoc = page.html;
+    view.appendChild(f);
+    return f;
+  }
+
+  function wireFrame(f) {
+    var doc = f.contentDocument;
+    if (!doc || !doc.documentElement) return;
+    function fit() {
+      var h = Math.max(doc.documentElement.getBoundingClientRect().height, doc.body ? doc.body.scrollHeight : 0);
+      f.style.height = Math.ceil(h) + 'px';
+    }
+    fit();
+    if (window.ResizeObserver) new ResizeObserver(fit).observe(doc.documentElement);
+    else window.addEventListener('resize', fit);
+
+    // Links: in-page anchors scroll the window; anything else opens in a new tab.
+    doc.addEventListener('click', function (e) {
+      var a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+      if (!a) return;
+      var href = a.getAttribute('href') || '';
+      e.preventDefault();
+      if (href.charAt(0) === '#') {
+        var target = href.length > 1 ? doc.getElementById(decodeURIComponent(href.slice(1))) : null;
+        if (target) {
+          var top = f.getBoundingClientRect().top + target.getBoundingClientRect().top + window.pageYOffset;
+          window.scrollTo(0, Math.max(0, top - el.topnav.offsetHeight - 12));
+        }
+        return;
+      }
+      if (/^(https?:|mailto:)/i.test(a.href)) window.open(a.href, '_blank', 'noopener');
+    });
   }
 
   // Ported from the original page script: account picker, service-line tabs, expand/collapse.

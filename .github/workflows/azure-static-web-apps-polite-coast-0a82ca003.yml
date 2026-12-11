@@ -19,11 +19,18 @@ jobs:
         with:
           submodules: true
           lfs: false
-      - name: Bundle the uploaded page into the API (never served as a public file)
+      - name: Bundle the uploaded pages into the API (never served as public files)
         run: |
-          test -f content/index.html || { echo "content/index.html is missing"; exit 1; }
+          if [ -f content/index.html ]; then echo "content/index.html is the old location. Move it to content/process-maps/index.html"; exit 1; fi
+          test -f content/process-maps/index.html || { echo "content/process-maps/index.html is missing"; exit 1; }
+          rm -rf api/content
           mkdir -p api/content
-          cp content/index.html api/content/index.html
+          for page in process-maps exec-summary status-update opportunities; do
+            if [ -f "content/$page/index.html" ]; then
+              mkdir -p "api/content/$page"
+              cp "content/$page/index.html" "api/content/$page/index.html"
+            fi
+          done
       - name: Build And Deploy
         id: builddeploy
         uses: Azure/static-web-apps-deploy@v1

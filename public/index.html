@@ -41,7 +41,17 @@
   <noscript><p class="login-foot">This page needs JavaScript.</p></noscript>
 </main>
 
-<div class="shell" id="app" hidden>
+<div id="app" hidden>
+<!-- Exec users only: persistent page navigation. -->
+<header class="topnav" id="topnav" hidden>
+  <div class="topnav-in">
+    <span class="topnav-brand"><img src="assets/itg-logo.svg" alt="" width="28" height="28"><span>ITG</span></span>
+    <nav class="topnav-links" id="topnav-links" aria-label="Pages"></nav>
+    <button type="button" class="topnav-signout" id="topnav-signout">Sign out</button>
+  </div>
+</header>
+
+<div class="shell" id="view-process-maps">
 <div id="page-header"></div>
 <div class="app-bar">
   <div class="acct-pick" id="acct-pick" hidden>
@@ -51,6 +61,9 @@
   <button type="button" class="signout" id="signout">Sign out</button>
 </div>
 <div id="accounts"></div>
+</div>
+
+<div id="doc-views"></div>
 </div>
 
 <script src="app.js"></script>
