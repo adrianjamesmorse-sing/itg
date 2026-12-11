@@ -20,7 +20,7 @@
 [hidden]{display:none !important}
 
 /* ---------- Login splash ---------- */
-body.locked{background:var(--itg-indigo-deep)}
+body.locked{margin:0;background:var(--itg-indigo-deep)}
 .login{
   position:relative;min-height:100vh;min-height:100dvh;overflow:hidden;
   display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;
@@ -81,7 +81,19 @@ body.locked{background:var(--itg-indigo-deep)}
 @media (max-width:480px){.login-card{padding:32px 22px 26px;border-radius:20px}.login-title{font-size:27px}}
 @media (prefers-reduced-motion:reduce){.login-card.shake,.login-spin{animation:none}}
 
-body.checking .login-card{visibility:hidden}
+/* Hidden only until app.js runs (normally a moment). If it never runs, show the form anyway. */
+body.checking .login-card{visibility:hidden;animation:itg-reveal 0s 2s forwards}
+@keyframes itg-reveal{to{visibility:visible}}
+/* Returning visitor: show a small "opening" state while the session is checked. */
+body.resuming .login-card{visibility:hidden;animation:none}
+body.resuming .login::after{
+  content:"Opening…";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+  font:500 15px Poppins,"Segoe UI",Arial,sans-serif;color:rgba(255,255,255,.8);padding-left:30px;
+}
+body.resuming .login::before{
+  content:"";position:absolute;left:50%;top:50%;width:18px;height:18px;margin:-9px 0 0 -54px;border-radius:50%;
+  border:2px solid rgba(255,255,255,.3);border-top-color:#fff;animation:itg-spin .8s linear infinite;
+}
 
 /* ---------- Unlocked app ---------- */
 .app-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:4px 0 20px}

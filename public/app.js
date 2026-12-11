@@ -85,6 +85,7 @@
   });
 
   function signOut() {
+    setHint(false);
     api('logout', {}).then(go, go);
     function go() { location.replace(location.pathname); }
   }
@@ -106,7 +107,8 @@
       el.select.appendChild(o);
     });
     el.pick.hidden = data.accounts.length < 2;
-    document.body.classList.remove('locked', 'checking');
+    document.body.classList.remove('locked', 'checking', 'resuming');
+    setHint(true);
     el.login.hidden = true;
     el.app.hidden = false;
     initMaps();
@@ -257,12 +259,33 @@
     });
   }
 
-  // ---------- start: reuse an existing session if there is one ----------
+  // ---------- start ----------
+  // The session cookie is HttpOnly, so the page cannot see it. A plain marker cookie
+  // (no secret in it) says whether this browser signed in recently. Without it, the
+  // password box shows straight away instead of waiting for the server, which can take
+  // a few seconds to wake up. The session check still runs, which also wakes the server
+  // while the password is typed.
+  var HINT = 'itg_signed_in';
+  function setHint(on) {
+    document.cookie = HINT + '=' + (on ? '1' : '') + '; Path=/; SameSite=Strict' + (location.protocol === 'https:' ? '; Secure' : '') + (on ? '' : '; Max-Age=0');
+  }
+  var resuming = new RegExp('(?:^|;\\s*)' + HINT + '=1').test(document.cookie);
+
   function showLogin() {
-    document.body.classList.remove('checking');
+    setHint(false);
+    document.body.classList.remove('checking', 'resuming');
     el.pw.focus();
   }
+
+  if (resuming) document.body.classList.add('resuming');
+  else showLogin();
+
   api('session').then(function (r) {
-    if (r.status === 200) enter(r.data); else showLogin();
-  }, showLogin);
+    if (r.status === 200) {
+      // Signed in after all: open the app, unless someone has started typing a password.
+      if (resuming || !el.pw.value) enter(r.data);
+    } else if (resuming) {
+      showLogin();
+    }
+  }, function () { if (resuming) showLogin(); });
 })();
