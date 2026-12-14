@@ -658,8 +658,10 @@
   --artifact-soft:color-mix(in srgb,var(--artifact-accent) 8%,var(--artifact-surface));
   --artifact-soft2:color-mix(in srgb,var(--artifact-accent) 16%,var(--artifact-surface));
   --artifact-shadow:0 1px 2px rgba(3,15,77,.04),0 6px 18px rgba(3,15,77,.05);
+  --artifact-note:#C00000;
 }
 html[data-theme='dark']{
+  --artifact-note:#FF7A7A;
   --artifact-brand:#A9A6FF;
   --artifact-accent:#8C86FF;
   --artifact-shadow:0 1px 2px rgba(0,0,0,.3),0 6px 18px rgba(0,0,0,.25);
@@ -685,16 +687,18 @@ ul>li::marker{color:var(--artifact-accent)}
 ol{margin:8px 0 4px;padding-left:22px}
 ol>li{margin:0 0 4px}
 ol>li::marker{color:var(--artifact-brand);font-weight:700}
+.note{color:var(--artifact-note)}
 @media print{
   @page{size:auto !important}
   body{margin:0;padding:0.4in 0.6in;background:#fff;print-color-adjust:exact;-webkit-print-color-adjust:exact}
   .shell{padding:0 !important;max-width:100% !important;width:100% !important}
   .box{box-shadow:none !important}
   .msg{break-inside:avoid}
+  .note{color:#C00000 !important}
 }
 @media print{@page{size:auto !important}}
 </style>
-<meta name="glean-provenance" content="{&quot;generation_id&quot;:&quot;a6540d9edea8495f95b655fe88b9bca1.2&quot;,&quot;generated_at&quot;:&quot;2026-12-13T20:02:36Z&quot;,&quot;model&quot;:&quot;Glean Assistant 575.62&quot;}"></head>
+<meta name="glean-provenance" content="{&quot;generation_id&quot;:&quot;a6540d9edea8495f95b655fe88b9bca1.3&quot;,&quot;generated_at&quot;:&quot;2026-12-14T14:22:49Z&quot;,&quot;model&quot;:&quot;Glean Assistant 575.70&quot;}"></head>
 <body>
 <div class="shell">
 <header class="top" data-glean-id="page-header">
@@ -706,8 +710,8 @@ ol>li::marker{color:var(--artifact-brand);font-weight:700}
   <div class="msg" data-glean-id="msg-as-is">
     <h2 data-glean-edit-id="t-af21ba1f"><span class="num">1</span><span>As-is processes</span></h2>
     <ul>
-      <li data-glean-edit-id="t-f0d2f316">ITG follows one common core process across all clients: client brief, strategic creative, photography, creative production, artwork production, then print, digital, and/or CRM.</li>
-      <li data-glean-edit-id="t-e9fbfdbc">Clients differ mainly in which steps are provided. For example, John Lewis provides no strategic creative work, and the Costa account has no CRM work</li>
+      <li data-glean-edit-id="t-f0d2f316">ITG follows one common core process across analysed clients: client brief, strategic creative, photography, creative production, artwork production, then print, digital, and/or CRM.</li>
+      <li data-glean-edit-id="t-e9fbfdbc">Clients differ mainly in which steps are provided. For example, John Lewis provides no strategic creative work, and the Costa account has no CRM work <span class="note">[Based on the four EMEA clients interviewed, no US view integrated]</span></li>
       <li data-glean-edit-id="t-598c7215">There is significant fragmentation of systems used across the process. The four accounts mapped so far use more than 15 different systems between them.</li>
       <li data-glean-edit-id="t-d7805305">Most friction and manual effort comes from moving data by hand between systems that do not connect, such as re-keying every Costa job from Storyteq into MediaCentre.</li>
     </ul>
@@ -715,7 +719,7 @@ ol>li::marker{color:var(--artifact-brand);font-weight:700}
   <div class="msg" data-glean-id="msg-archetypes">
     <h2 data-glean-edit-id="t-4d517550"><span class="num">2</span><span>Customer archetypes</span></h2>
     <ul>
-      <li><span data-glean-edit-id="t-77b7d211">Five archetypes, grouped by the services each client buys, cover 54 accounts and £84.4m of revenue:</span>
+      <li><span data-glean-edit-id="t-77b7d211">Five archetypes, grouped by the services each client buys, cover 54 accounts and £84.4m of revenue: <span class="note">[EMEA only, US service mix pending]</span></span>
         <ol>
           <li data-glean-edit-id="t-2cb413ce"><strong>Omnichannel:</strong> An even mix of print, creative production, strategic creative, and digital/CRM.</li>
           <li data-glean-edit-id="t-00e83f2c"><strong>Creative-led:</strong> Strong creative production and strategic creative, often with photography.</li>
@@ -725,14 +729,14 @@ ol>li::marker{color:var(--artifact-brand);font-weight:700}
         </ol>
       </li>
       <li data-glean-edit-id="t-bcd8c43f">Omnichannel holds the most reachable cost (£2.0m across 9 accounts), followed by print-led (£1.1m across 8 accounts)</li>
-      <li data-glean-edit-id="t-4791e057">Creative-led is the largest by revenue (£37.5m) but only 16% of its cost is reachable</li>
+      <li data-glean-edit-id="t-4791e057">Creative-led is the largest by revenue (£37.5m across 17 accounts) but only 16% of its cost is reachable (£0.9m reachable on a total cost base of £5.9m)</li>
     </ul>
   </div>
   <div class="msg" data-glean-id="msg-opportunities">
     <h2 data-glean-edit-id="t-718ec0f1"><span class="num">3</span><span>Opportunities identified to date</span></h2>
     <ul>
       <li data-glean-edit-id="t-20bd8f0f">12 preliminary opportunities have been identified so far.</li>
-      <li data-glean-edit-id="t-1110379f">The highest potential impact ones are brief intake, artwork QC, MediaCentre and Storyteq sync, print on demand automation, status chasing, and a brand guardian agent.</li>
+      <li data-glean-edit-id="t-1110379f">The highest potential impact ones are brief intake, artwork QC, MediaCentre and Storyteq sync, print on demand automation, status chasing, and a brand guardian agent. <span class="note">[preliminary, further opportunity identification and sizing to be done through survey]</span></li>
     </ul>
   </div>
 </div>

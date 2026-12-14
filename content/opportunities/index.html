@@ -665,11 +665,15 @@
   --artifact-pending:#FFE500;
   --artifact-on-pending:#1F1F1F;
   --artifact-pending-line:#8A7A00;
+  --artifact-pain:#B4321F;
+  --artifact-pain-soft:color-mix(in srgb,var(--artifact-pain) 7%,var(--artifact-surface));
+  --artifact-pain-line:color-mix(in srgb,var(--artifact-pain) 32%,var(--artifact-line));
   --artifact-tip-bg:#030F4D;
   --artifact-tip-ink:#FFFFFF;
   --artifact-shadow:0 1px 2px rgba(3,15,77,.04),0 6px 18px rgba(3,15,77,.05);
 }
 html[data-theme='dark']{
+  --artifact-pain:#C9503B;
   --artifact-navy:#16236B;
   --artifact-brand:#A9A6FF;
   --artifact-accent:#8C86FF;
@@ -685,6 +689,11 @@ body{background:var(--artifact-bg);color:var(--artifact-ink);font-family:-apple-
 .brand{font-size:12px;letter-spacing:.18em;font-weight:800;color:var(--artifact-brand);text-transform:uppercase;margin:0}
 .title{font-size:24px;font-weight:750;margin:4px 0 0;letter-spacing:-.01em;color:var(--artifact-ink)}
 .meta-date{font-size:13px;color:var(--artifact-muted);margin:0}
+.top{align-items:center}
+.draft-callout{display:inline-flex;align-items:center;gap:10px;max-width:460px;padding:6px 12px 6px 6px;border-radius:8px;border:1px solid var(--artifact-pain-line);background:var(--artifact-pain-soft);color:var(--artifact-ink);font-size:13px;font-weight:600;line-height:1.35}
+.draft-callout .draft-tag{flex:0 0 auto;padding:2px 8px;border-radius:5px;background:var(--artifact-pain);color:var(--artifact-on-navy);font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;line-height:1.4}
+.draft-callout .draft-date{display:block;font-size:12px;font-weight:600;color:var(--artifact-muted);margin-top:1px}
+@media print{.draft-callout{background:#FCEFED !important;color:#0B1433 !important;border-color:#E8B4AC !important}.draft-callout .draft-tag{background:#B4321F !important;color:#FFFFFF !important}}
 .stage-head{display:flex;align-items:center;gap:12px;margin:0 0 12px}
 .stage-label{font-family:"SF Mono","Cascadia Code",Consolas,monospace;font-size:13px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--artifact-brand);margin:0}
 .stage-head .rule{flex:1;height:1px;background:var(--artifact-line)}
@@ -796,12 +805,12 @@ tbody td.c-qi,tbody td.c-cx{background:color-mix(in srgb,var(--artifact-accent) 
 }
 @media print{@page{size:auto !important}}
 </style>
-<meta name="glean-provenance" content="{&quot;generation_id&quot;:&quot;827bd0af5f97459b84f6556f903bda44.5&quot;,&quot;generated_at&quot;:&quot;2026-12-14T12:35:47Z&quot;,&quot;model&quot;:&quot;Glean Assistant 575.70&quot;}"></head>
+<meta name="glean-provenance" content="{&quot;generation_id&quot;:&quot;827bd0af5f97459b84f6556f903bda44.7&quot;,&quot;generated_at&quot;:&quot;2026-12-14T14:05:27Z&quot;,&quot;model&quot;:&quot;Glean Assistant 575.70&quot;}"></head>
 <body>
 <div class="shell">
 <header class="top" data-glean-id="page-header">
 <div><p class="brand" data-glean-edit-id="t-5b860382">Singulier · ITG</p><h1 class="title" data-glean-edit-id="t-197cf02d">ITG AI opportunities · Long list</h1></div>
-<p class="meta-date" data-glean-edit-id="t-56d13eac">Draft · 11 December 2026</p>
+<p class="meta-date draft-callout" data-glean-id="draft-callout" data-glean-edit-id="t-56d13eac"><strong class="draft-tag">Draft</strong><span>Based on initial discussions with the four accounts: Costa, John Lewis, Dunelm and Essity<span class="draft-date">11 December 2026</span></span></p>
 </header>
 
 
