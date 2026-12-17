@@ -153,8 +153,6 @@ body.resuming .login::before{
 .doc-empty p{margin:0;color:#5b6585}
 @media print{.topnav{display:none}}
 
-/* ---------- Login: logging notice ---------- */
-.login-note{margin:6px 0 0;font-size:12px;line-height:1.5;color:rgba(255,255,255,.6)}
 
 /* ---------- Activity (admin only) ---------- */
 .topnav-admin{margin-left:auto}

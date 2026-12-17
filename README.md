@@ -52,7 +52,7 @@ The Singulier login has an **Activity** item at the end of the top bar. It lists
 
 It has a "Last seen" card per login, a search box, filters (who, event, country, date range), row details and CSV export. Singulier's own visits are hidden unless "Include admin" is ticked.
 
-It does not use hidden fingerprinting (canvas, WebGL, audio or font probing). The login screen tells people that sign-ins are logged.
+It does not use hidden fingerprinting (canvas, WebGL, audio or font probing).
 
 ### Switching it on (one-off, in Azure)
 
