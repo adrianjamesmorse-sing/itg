@@ -42,6 +42,38 @@ The Singulier entry needs `"exec":true` added too, or Singulier will keep seeing
 
 `node tools/new-passwords.mjs` with no options regenerates every password and the session secret, which signs everyone out. Use it only to rotate everything.
 
+## Activity log (Singulier only)
+
+The Singulier login has an **Activity** item at the end of the top bar. It lists every sign-in, return visit, sign-out and wrong password, newest first, with:
+
+- date and time (UK time), who, and what happened
+- IP address, approximate place (city or country) and network provider
+- browser, operating system and device type, plus browser time zone, languages, screen and window size, touch support, CPU cores, memory and connection type
+
+It has a "Last seen" card per login, a search box, filters (who, event, country, date range), row details and CSV export. Singulier's own visits are hidden unless "Include admin" is ticked.
+
+It does not use hidden fingerprinting (canvas, WebGL, audio or font probing). The login screen tells people that sign-ins are logged.
+
+### Switching it on (one-off, in Azure)
+
+1. **Storage:** create a Storage account (Standard, LRS, UK South is fine). Under **Security + networking → Access keys**, copy a **Connection string**.
+2. **Settings:** in the Static Web App → **Settings → Environment variables (Production)**, add:
+
+   | Name | Value |
+   |---|---|
+   | `ACTIVITY_STORAGE` | the connection string |
+   | `IPINFO_TOKEN` | optional: a token from ipinfo.io, for places |
+   | `ACTIVITY_RETENTION_DAYS` | optional: default 365 |
+
+3. **Admin flag:** in `ITG_PASSWORDS`, add `"admin":true` to the Singulier entry, for example `"Singulier":{"password":"…","accounts":"all","exec":true,"admin":true}`.
+4. Click **Apply**.
+
+The table (`itgactivity`) is created on first use. Without `ACTIVITY_STORAGE`, nothing is recorded and the Activity page says so. Sign-in works either way.
+
+**Places:** IPinfo's free Lite plan gives country and network only. City and region need IPinfo's legacy free plan or a paid plan. Locations from IP addresses are approximate and may show a VPN's or mobile network's location instead of the person's.
+
+**Privacy:** this records personal data about people at client companies. Check the wording of the login notice, the retention period and the need for a privacy notice with whoever handles data protection at Singulier.
+
 ## How it works
 
 - `public/` is the only thing served as files: the ITG login page, styles, fonts and logo. It contains no account content.

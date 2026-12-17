@@ -24,12 +24,52 @@
     docViews: document.getElementById('doc-views'),
   };
 
+  // ---------- browser details for the activity log ----------
+  // Standard details any site can read: no fingerprinting (canvas, WebGL, audio, fonts).
+  var clientHeader = '';
+  function collectClient() {
+    var n = navigator, c = {};
+    try {
+      c.tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      c.langs = (n.languages && n.languages.length ? n.languages : [n.language]).join(', ');
+      c.screen = screen.width + '×' + screen.height;
+      c.viewport = window.innerWidth + '×' + window.innerHeight;
+      c.dpr = window.devicePixelRatio;
+      c.colourDepth = screen.colorDepth;
+      c.touchPoints = n.maxTouchPoints;
+      if (n.hardwareConcurrency) c.cores = n.hardwareConcurrency;
+      if (n.deviceMemory) c.memoryGb = n.deviceMemory;
+      if (n.connection && n.connection.effectiveType) c.connection = n.connection.effectiveType;
+      c.colourScheme = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      c.cookies = n.cookieEnabled;
+      c.doNotTrack = n.doNotTrack === '1' || window.doNotTrack === '1';
+      if (document.referrer) c.referrer = document.referrer.split('?')[0];
+    } catch (e) {}
+    var uad = n.userAgentData;
+    var more = uad && uad.getHighEntropyValues
+      ? uad.getHighEntropyValues(['platformVersion', 'model']).then(function (v) {
+        c.platform = uad.platform; c.mobile = uad.mobile;
+        if (v.platformVersion) c.platformVersion = v.platformVersion;
+        if (v.model) c.model = v.model;
+      }, function () {})
+      : Promise.resolve();
+    return more.then(function () {
+      try { clientHeader = btoa(unescape(encodeURIComponent(JSON.stringify(c)))); } catch (e) {}
+    });
+  }
+  // Wait at most a moment for the details, so sign-in is never held up.
+  var clientReady = Promise.race([collectClient(), new Promise(function (r) { setTimeout(r, 300); })]);
+
   function api(path, body) {
-    return fetch('/api/' + path, {
-      method: body ? 'POST' : 'GET',
-      credentials: 'same-origin',
-      headers: body ? { 'Content-Type': 'application/json' } : {},
-      body: body ? JSON.stringify(body) : undefined,
+    return clientReady.then(function () {
+      var headers = body ? { 'Content-Type': 'application/json' } : {};
+      if (clientHeader) headers['X-ITG-Client'] = clientHeader;
+      return fetch('/api/' + path, {
+        method: body ? 'POST' : 'GET',
+        credentials: 'same-origin',
+        headers: headers,
+        body: body ? JSON.stringify(body) : undefined,
+      });
     }).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (data) { return { status: r.status, data: data }; });
     });
@@ -112,12 +152,14 @@
     el.login.hidden = true;
     el.app.hidden = false;
     initMaps();
-    if (data.pages && data.pages.length) initNav(data.pages);
+    var pages = data.pages && data.pages.length ? data.pages : null;
+    if (!pages && data.admin) pages = [{ id: 'process-maps', title: 'Process maps', maps: true }];
+    if (pages) initNav(pages, !!data.admin);
     window.scrollTo(0, 0);
   }
 
   // ---------- exec users: top nav and one view per page ----------
-  function initNav(pages) {
+  function initNav(pages, admin) {
     document.body.classList.add('has-nav');
     el.topnav.hidden = false;
     el.signout.hidden = true; // the nav bar has its own
@@ -151,6 +193,22 @@
       views[p.id] = { page: p, link: a, el: v };
     });
 
+    // Admin only: the activity log, last in the bar.
+    if (admin && window.ITGActivity) {
+      var a = document.createElement('a');
+      a.className = 'topnav-link topnav-admin';
+      a.href = '#activity';
+      a.textContent = 'Activity';
+      el.links.appendChild(a);
+      var av = document.createElement('section');
+      av.className = 'doc-view act-view';
+      av.id = 'view-activity';
+      av.setAttribute('aria-label', 'Activity');
+      av.hidden = true;
+      el.docViews.appendChild(av);
+      views.activity = { page: { id: 'activity', title: 'Activity', activity: true }, link: a, el: av };
+    }
+
     function show() {
       var id = location.hash.slice(1);
       if (!views[id]) id = pages[0].id;
@@ -162,6 +220,8 @@
       var cur = views[id];
       // Load a page's frame the first time it is shown, so it is measured at its real width.
       if (cur.page.ready && !cur.frame) cur.frame = mountFrame(cur.el, cur.page);
+      // The activity log reloads each time it is opened.
+      if (cur.page.activity) (cur.act || (cur.act = window.ITGActivity.mount(cur.el, api))).load();
       document.title = cur.page.title + ' · ITG';
       cur.link.scrollIntoView({ block: 'nearest', inline: 'nearest' });
       window.scrollTo(0, 0);

@@ -4,6 +4,7 @@
 // Add one person or group without changing anyone else's password:
 //   node tools/new-passwords.mjs --one "Exec team" --exec
 //   node tools/new-passwords.mjs --one "Costa" --accounts costa
+//   --admin also gives the Activity page (sign-in log). Singulier only.
 // Prints one entry to paste into the existing ITG_PASSWORDS value.
 //
 // Rotate everything (every existing password stops working):
@@ -31,6 +32,7 @@ if (flag('--one')) {
   const ids = value('--accounts');
   const entry = { password: pw(), accounts: ids ? ids.split(',').map((s) => s.trim()) : 'all' };
   if (flag('--exec')) entry.exec = true;
+  if (flag('--admin')) entry.admin = true;
   console.log('Add this inside the braces of ITG_PASSWORDS (mind the comma before it):\n');
   console.log(`,${JSON.stringify(name)}:${JSON.stringify(entry)}\n`);
   console.log(`Password to hand out: ${name}  ${entry.password}`);
@@ -39,7 +41,7 @@ if (flag('--one')) {
 
 const { accounts } = parseContent(readFileSync(new URL('../content/process-maps/index.html', import.meta.url), 'utf8'));
 const users = {
-  Singulier: { password: pw(), accounts: 'all', exec: true },
+  Singulier: { password: pw(), accounts: 'all', exec: true, admin: true },
   'Exec team': { password: pw(), accounts: 'all', exec: true },
 };
 for (const a of accounts) users[a.label] = { password: pw(), accounts: [a.id] };

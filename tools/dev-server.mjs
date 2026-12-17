@@ -12,7 +12,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 process.env.ITG_CONTENT_DIR ||= path.join(ROOT, 'content');
 const core = createRequire(import.meta.url)('../api/src/core.js');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.json': 'application/json' };
-const routes = { 'POST /api/login': core.login, 'GET /api/session': core.session, 'POST /api/logout': core.logout };
+const routes = { 'POST /api/login': core.login, 'GET /api/session': core.session, 'POST /api/logout': core.logout, 'GET /api/activity': core.activityView };
 const PORT = Number(process.env.PORT || 4280);
 // Same security headers as Azure, so the preview behaves the same (exec pages inherit the CSP).
 const GLOBAL_HEADERS = JSON.parse(await readFile(path.join(ROOT, 'public', 'staticwebapp.config.json'), 'utf8')).globalHeaders || {};
@@ -24,8 +24,8 @@ http.createServer(async (req, res) => {
   if (handler) {
     let body = '';
     for await (const chunk of req) body += chunk;
-    const headers = { ...req.headers, 'x-forwarded-for': req.socket.remoteAddress };
-    const r = await handler({ headers, body, params: pageMatch ? { id: pageMatch[1] } : {} });
+    const headers = { ...req.headers, 'x-forwarded-for': req.headers['x-forwarded-for'] || req.socket.remoteAddress };
+    const r = await handler({ headers, body, params: pageMatch ? { id: pageMatch[1] } : {}, query: Object.fromEntries(url.searchParams) });
     res.writeHead(r.status, r.headers).end(r.body);
     return;
   }

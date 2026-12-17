@@ -5,7 +5,9 @@
 //   ITG_PASSWORDS   JSON: {"<name>":{"password":"<password>","accounts":"all","exec":true},
 //                          "<name>":{"password":"<password>","accounts":["<account id>"]}, ...}
 //                   "exec":true adds the exec pages and the top navigation bar.
+//                   "admin":true adds the Activity page (sign-in log). Give it to Singulier only.
 //   SESSION_SECRET  any long random string; signs the session cookie
+//   ACTIVITY_STORAGE, IPINFO_TOKEN, ACTIVITY_RETENTION_DAYS: see activity.js
 //
 // Content (content/ in the repo, copied into api/content/ at deploy time):
 //   process-maps/index.html   account maps, split per account (required)
@@ -17,6 +19,7 @@
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
+const activity = require('./activity');
 
 const CONTENT_DIR = process.env.ITG_CONTENT_DIR || path.join(__dirname, '..', 'content');
 const MAPS_FILE = path.join(CONTENT_DIR, 'process-maps', 'index.html');
@@ -121,7 +124,7 @@ function users() {
   return Object.entries(raw).map(([name, u]) => {
     const pw = norm(u && u.password);
     if (pw.length < MIN_PASSWORD_LENGTH) throw new ConfigError(`Password for "${name}" is shorter than ${MIN_PASSWORD_LENGTH} characters`);
-    return { name, password: pw, accounts: u.accounts, exec: u.exec === true };
+    return { name, password: pw, accounts: u.accounts, exec: u.exec === true, admin: u.admin === true };
   });
 }
 
@@ -187,6 +190,7 @@ function payloadFor(user) {
     header: c.header,
     accounts: allowed.map(({ id, domId, label, html }) => ({ id, domId, label, html })),
   };
+  if (user.admin) out.admin = true;
   if (user.exec) {
     out.pages = PAGES.map((p) => (p.maps ? { id: p.id, title: p.title, maps: true } : { id: p.id, title: p.title, ready: page(p.id) != null }));
   }
@@ -240,16 +244,21 @@ async function login({ headers, body }) {
   try {
     const ip = clientIp(headers);
     const wait = limited(ip);
-    if (wait) return json(429, { error: 'too-many', minutes: wait });
+    if (wait) {
+      await activity.record('blocked', { ip, headers });
+      return json(429, { error: 'too-many', minutes: wait });
+    }
     let password = '';
     try { password = JSON.parse(body || '{}').password || ''; } catch {}
     const user = findUser(password);
     if (!user) {
       recordFailure(ip);
-      await sleep(FAILURE_DELAY_MS);
+      await Promise.all([sleep(FAILURE_DELAY_MS), activity.record('failed', { ip, headers })]);
       return json(401, { error: 'bad-password' });
     }
-    return json(200, payloadFor(user), { 'Set-Cookie': setCookie(makeToken(user)) });
+    const payload = payloadFor(user);
+    await activity.record('sign-in', { user, ip, headers });
+    return json(200, payload, { 'Set-Cookie': setCookie(makeToken(user)) });
   } catch (e) {
     return serverError(e);
   }
@@ -259,7 +268,9 @@ async function session({ headers }) {
   try {
     const user = readToken(cookieValue(headers.cookie));
     if (!user) return json(401, { error: 'signed-out' }, { 'Set-Cookie': clearCookie() });
-    return json(200, payloadFor(user));
+    const payload = payloadFor(user);
+    await activity.record('returned', { user, ip: clientIp(headers), headers });
+    return json(200, payload);
   } catch (e) {
     return serverError(e);
   }
@@ -342,8 +353,30 @@ const text = (status, body) => ({
   body,
 });
 
-async function logout() {
+async function logout({ headers }) {
+  try {
+    const user = readToken(cookieValue(headers.cookie));
+    if (user) await activity.record('sign-out', { user, ip: clientIp(headers), headers });
+  } catch (e) {
+    console.error(e);
+  }
   return json(200, { ok: true }, { 'Set-Cookie': clearCookie() });
 }
 
-module.exports = { login, session, logout, pageView, parseContent, _test: { ipFails, reset: () => { ipFails.clear(); globalFails = []; } } };
+// Activity log, for admin users only.
+async function activityView({ headers, query }) {
+  try {
+    const user = readToken(cookieValue(headers.cookie));
+    if (!user) return json(401, { error: 'signed-out' });
+    if (!user.admin) return json(403, { error: 'forbidden' });
+    const result = await activity.list(query && query.days);
+    const all = users();
+    result.users = all.filter((u) => !u.admin).map((u) => u.name);
+    result.admins = all.filter((u) => u.admin).map((u) => u.name);
+    return json(200, result);
+  } catch (e) {
+    return serverError(e);
+  }
+}
+
+module.exports = { login, session, logout, pageView, activityView, parseContent, _test: { ipFails, reset: () => { ipFails.clear(); globalFails = []; } } };
