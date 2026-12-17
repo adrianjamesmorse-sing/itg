@@ -72,7 +72,7 @@ The table (`itgactivity`) is created on first use. Without `ACTIVITY_STORAGE`, n
 
 **Places:** IPinfo's free Lite plan gives country and network only. City and region need IPinfo's legacy free plan or a paid plan. Locations from IP addresses are approximate and may show a VPN's or mobile network's location instead of the person's.
 
-**Privacy:** this records personal data about people at client companies. Check the wording of the login notice, the retention period and the need for a privacy notice with whoever handles data protection at Singulier.
+**Privacy:** this records personal data about people at client companies. Check the retention period and the need for a privacy notice with whoever handles data protection at Singulier.
 
 ## How it works
 
